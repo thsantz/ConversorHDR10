@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -75,6 +76,8 @@ private data class VideoInfo(
 @Composable
 private fun ConverterScreen() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isReadingVideo by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(ConversionMode.SDR_TO_HDR) }
     var videoInfo by remember { mutableStateOf<VideoInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -92,34 +95,17 @@ private fun ConverterScreen() {
     ) { uri ->
         if (uri != null) {
             error = null
-            videoInfo = runCatching {
-                val name = context.contentResolver.query(
-                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
-                    } else null
-                } ?: "Vídeo selecionado"
-
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, uri)
-                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: "?"
-                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: "?"
-                    val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                    val totalSeconds = durationMs / 1000
-                    val duration = String.format(
-                        Locale.getDefault(), "%02d:%02d:%02d",
-                        totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
-                    )
-                    val mime = context.contentResolver.getType(uri) ?: "vídeo"
-                    VideoInfo(name, width, height, duration, mime)
-                } finally {
-                    retriever.release()
+            isReadingVideo = true
+            coroutineScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) { readVideoInfo(context, uri) }
                 }
-            }.getOrElse {
-                error = "Não foi possível ler os dados desse vídeo."
-                null
+                result.onSuccess { videoInfo = it }
+                    .onFailure {
+                        videoInfo = null
+                        error = "Não foi possível ler os dados desse vídeo."
+                    }
+                isReadingVideo = false
             }
         }
     }
@@ -180,7 +166,7 @@ private fun ConverterScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ARQUIVO DE VÍDEO", color = Color(0xFF9EACC2), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = videoInfo?.name ?: "Nenhum vídeo selecionado",
+                    text = when {\n                        isReadingVideo -> "Analisando vídeo…"\n                        else -> videoInfo?.name ?: "Nenhum vídeo selecionado"\n                    },
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -195,7 +181,7 @@ private fun ConverterScreen() {
                     onClick = { picker.launch(arrayOf("video/*")) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Selecionar vídeo")
+                    Text(if (isReadingVideo) "Analisando…" else "Selecionar vídeo")
                 }
                 if (error != null) {
                     Text(error.orEmpty(), color = Color(0xFFFF8A80), fontSize = 12.sp)
@@ -269,6 +255,33 @@ private fun ConverterScreen() {
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
+    }
+}
+
+private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo {
+    val name = context.contentResolver.query(
+        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+        } else null
+    } ?: "Vídeo selecionado"
+
+    val retriever = MediaMetadataRetriever()
+    try {
+        retriever.setDataSource(context, uri)
+        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: "?"
+        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: "?"
+        val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val totalSeconds = durationMs / 1000
+        val duration = String.format(
+            Locale.getDefault(), "%02d:%02d:%02d",
+            totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
+        )
+        val mime = context.contentResolver.getType(uri) ?: "vídeo"
+        return VideoInfo(name, width, height, duration, mime)
+    } finally {
+        retriever.release()
     }
 }
 
