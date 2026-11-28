@@ -265,7 +265,7 @@ private fun ConverterScreen() {
             Text("Iniciar conversão")
         }
         Text(
-            "Versão 0.3.0 • Análise de mídia",
+            "Versão 0.4.0 • Diagnóstico HDR avançado",
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
