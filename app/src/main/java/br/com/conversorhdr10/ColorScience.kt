@@ -81,10 +81,16 @@ object ColorScience {
         val white = hdrWhiteNits / sdrWhiteNits
         val mapped = (x * (1.0 + x / (white * white)) / (1.0 + x)).coerceIn(0.0, 1.0)
         val scale = mapped / x
+        val mapped2020 = Rgb(
+            linear2020Nits.r / sdrWhiteNits * scale,
+            linear2020Nits.g / sdrWhiteNits * scale,
+            linear2020Nits.b / sdrWhiteNits * scale
+        )
+        val mapped709 = rec2020ToRec709(mapped2020)
         return Rgb(
-            (linear2020Nits.r / sdrWhiteNits * scale).coerceIn(0.0, 1.0),
-            (linear2020Nits.g / sdrWhiteNits * scale).coerceIn(0.0, 1.0),
-            (linear2020Nits.b / sdrWhiteNits * scale).coerceIn(0.0, 1.0)
+            mapped709.r.coerceIn(0.0, 1.0),
+            mapped709.g.coerceIn(0.0, 1.0),
+            mapped709.b.coerceIn(0.0, 1.0)
         )
     }
 }
