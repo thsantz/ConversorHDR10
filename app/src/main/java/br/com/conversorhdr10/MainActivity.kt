@@ -72,7 +72,8 @@ private data class VideoInfo(
     val height: String,
     val duration: String,
     val mime: String,
-    val trackDetails: List<String>
+    val trackDetails: List<String>,
+    val compatibilityDetails: List<String>
 )
 
 @Composable
@@ -180,6 +181,9 @@ private fun ConverterScreen() {
                     )
                     it.trackDetails.forEach { detail ->
                         Text(detail, color = Color(0xFFD5DEEA), fontSize = 12.sp)
+                    }
+                    it.compatibilityDetails.forEach { detail ->
+                        Text(detail, color = Color(0xFF9EACC2), fontSize = 12.sp)
                     }
                 }
                 OutlinedButton(
@@ -293,8 +297,11 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
             totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
         )
         val mime = context.contentResolver.getType(uri) ?: "vídeo"
+        val inspectedTracks = runCatching {
+            VideoTrackInspector.inspect(context, uri)
+        }.getOrDefault(emptyList())
         val trackDetails = runCatching {
-            VideoTrackInspector.inspect(context, uri).mapIndexed { index, track ->
+            inspectedTracks.mapIndexed { index, track ->
             val dimensions = if (track.width != null && track.height != null)
                 "${track.width} × ${track.height}" else "dimensões não informadas"
             val frameRate = track.frameRate?.let { " • ${it} fps" } ?: ""
@@ -309,7 +316,32 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
         }.getOrElse {
             listOf("Não foi possível analisar as faixas de cor/HDR deste arquivo; os metadados básicos foram lidos.")
         }
-        return VideoInfo(name, width, height, duration, mime, trackDetails)
+        val videoWidth = width.toIntOrNull() ?: 0
+        val videoHeight = height.toIntOrNull() ?: 0
+        val compatibilityDetails = if (videoWidth > 0 && videoHeight > 0) {
+            runCatching {
+                val compatibility = CodecInspector.inspectForVideo(
+                    videoWidth,
+                    videoHeight,
+                    inspectedTracks.firstOrNull()?.frameRate
+                )
+                listOf(
+                    "Compatibilidade para ${videoWidth} × ${videoHeight}:",
+                    "Decoder HEVC Main10 nesta resolução/FPS: " +
+                        if (compatibility.canDecodeInput) "encontrado" else "não confirmado",
+                    "Encoder HEVC Main10 nesta resolução/FPS: " +
+                        if (compatibility.canEncodeHdr10Output) "encontrado" else "não confirmado",
+                    "Encoder AVC para saída SDR nesta resolução/FPS: " +
+                        if (compatibility.avcEncoders.isNotEmpty()) "encontrado" else "não confirmado",
+                    "A consulta de capacidade não substitui um teste real de codificação."
+                )
+            }.getOrElse {
+                listOf("Não foi possível validar a resolução e a taxa de quadros nos codecs.")
+            }
+        } else {
+            listOf("Compatibilidade por resolução não consultada: dimensões indisponíveis.")
+        }
+        return VideoInfo(name, width, height, duration, mime, trackDetails, compatibilityDetails)
     } finally {
         retriever.release()
     }
