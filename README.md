@@ -14,7 +14,8 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Pré-verificação por resolução e FPS para decodificadores AVC/HEVC e codificadores AVC/HEVC Main 10.
 - Retenção da permissão de leitura do vídeo selecionado, quando o provedor de arquivos permite.
 - Núcleo matemático inicial de cor: PQ/ST 2084, transferência BT.709, matrizes Rec.709/Rec.2020 e tone mapping Reinhard básico.
-- Primeiro shader OpenGL ES para HDR10 PQ/Rec.2020 → SDR BT.709, com compilação/linkagem em runtime; ainda não conectado a decoder, EGL surface ou encoder.
+- Shader OpenGL ES para HDR10 PQ/Rec.2020 → SDR BT.709, com compilação/linkagem em runtime.
+- Renderer de um quadro sobre textura externa OES, com matriz de textura SurfaceTexture e parâmetros de luminância; depende de EGL/contexto, textura e superfície fornecidos pelo chamador.
 - Testes unitários das funções de cor executados pelo GitHub Actions antes da geração do APK.
 
 ## O que ainda não funciona
@@ -36,7 +37,7 @@ As funções matemáticas de cor são uma base isolada e ainda não estão conec
 
 1. Inspeção de codecs e formatos de cor via Android MediaCodec.
 2. Pipeline de leitura/decodificação com MediaExtractor e MediaCodec.
-3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. O shader inicial HDR10 → SDR existe, mas ainda não está ligado ao pipeline de mídia.
+3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. O shader e o renderer de quadro HDR10 → SDR existem, mas ainda não estão ligados ao decoder, encoder ou muxer.
 4. Codificação HEVC Main 10 ou SDR e muxagem com MediaMuxer.
 5. Verificação dos metadados do arquivo gerado e testes em aparelhos reais.
 
