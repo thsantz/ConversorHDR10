@@ -4,12 +4,14 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.view.Surface
+import android.os.Handler
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * External OES texture and SurfaceTexture bridge for a MediaCodec decoder.
  * Construct on the GL thread with a current EGL context. Configure the decoder
  * with decoderSurface, then latch frames on the GL thread before rendering.
+ * Pass a Handler bound to the GL thread when registering the frame listener.
  */
 class DecoderOesSurface(width: Int, height: Int) : AutoCloseable {
     val textureId: Int
@@ -40,9 +42,12 @@ class DecoderOesSurface(width: Int, height: Int) : AutoCloseable {
         decoderSurface = Surface(surfaceTexture)
     }
 
-    fun setOnFrameAvailableListener(listener: SurfaceTexture.OnFrameAvailableListener?) {
+    fun setOnFrameAvailableListener(
+        listener: SurfaceTexture.OnFrameAvailableListener?,
+        handler: Handler? = null
+    ) {
         check(!released.get()) { "SurfaceTexture já foi liberada." }
-        surfaceTexture.setOnFrameAvailableListener(listener)
+        surfaceTexture.setOnFrameAvailableListener(listener, handler)
     }
 
     /** Latch the newest decoded frame and populate the SurfaceTexture sampling matrix. */
@@ -54,6 +59,7 @@ class DecoderOesSurface(width: Int, height: Int) : AutoCloseable {
         return surfaceTexture.timestamp
     }
 
+    /** Must be called on the GL thread while the owning EGL context is current. */
     override fun close() {
         if (released.compareAndSet(false, true)) {
             decoderSurface.release()
