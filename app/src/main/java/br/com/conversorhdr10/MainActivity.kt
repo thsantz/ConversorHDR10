@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -166,7 +167,7 @@ private fun ConverterScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ARQUIVO DE VÍDEO", color = Color(0xFF9EACC2), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = when {\n                        isReadingVideo -> "Analisando vídeo…"\n                        else -> videoInfo?.name ?: "Nenhum vídeo selecionado"\n                    },
+                    text = if (isReadingVideo) "Analisando vídeo…" else videoInfo?.name ?: "Nenhum vídeo selecionado",
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -178,6 +179,7 @@ private fun ConverterScreen() {
                     )
                 }
                 OutlinedButton(
+                    enabled = !isReadingVideo,
                     onClick = { picker.launch(arrayOf("video/*")) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
