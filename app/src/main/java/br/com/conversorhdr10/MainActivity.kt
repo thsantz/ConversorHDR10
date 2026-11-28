@@ -71,7 +71,8 @@ private data class VideoInfo(
     val width: String,
     val height: String,
     val duration: String,
-    val mime: String
+    val mime: String,
+    val trackDetails: List<String>
 )
 
 @Composable
@@ -177,6 +178,9 @@ private fun ConverterScreen() {
                         color = Color(0xFF9EACC2),
                         fontSize = 12.sp
                     )
+                    it.trackDetails.forEach { detail ->
+                        Text(detail, color = Color(0xFFD5DEEA), fontSize = 12.sp)
+                    }
                 }
                 OutlinedButton(
                     enabled = !isReadingVideo,
@@ -281,7 +285,19 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
             totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
         )
         val mime = context.contentResolver.getType(uri) ?: "vídeo"
-        return VideoInfo(name, width, height, duration, mime)
+        val trackDetails = VideoTrackInspector.inspect(context, uri).mapIndexed { index, track ->
+            val dimensions = if (track.width != null && track.height != null)
+                "${track.width} × ${track.height}" else "dimensões não informadas"
+            val frameRate = track.frameRate?.let { " • ${it} fps" } ?: ""
+            val profile = if (track.isHevcMain10) "HEVC Main10 confirmado" else
+                if (track.profile != null) "perfil ${track.profile}" else "perfil não informado"
+            val hdrMetadata = if (track.hasHdrStaticInfo) "metadados estáticos HDR presentes" else
+                "metadados estáticos HDR não encontrados"
+            "Faixa ${index + 1}: ${track.mime} • ${dimensions}${frameRate}\n" +
+                "${track.hdrAssessment}\nCor: ${track.standardLabel} • ${track.transferLabel}\n" +
+                "${profile} • ${hdrMetadata}"
+        }
+        return VideoInfo(name, width, height, duration, mime, trackDetails)
     } finally {
         retriever.release()
     }
