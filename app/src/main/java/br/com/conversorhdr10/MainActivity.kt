@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -73,6 +78,14 @@ private fun ConverterScreen() {
     var mode by remember { mutableStateOf(ConversionMode.SDR_TO_HDR) }
     var videoInfo by remember { mutableStateOf<VideoInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var codecReport by remember { mutableStateOf<CodecReport?>(null) }
+    var codecScanFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val result = runCatching { withContext(Dispatchers.IO) { CodecInspector.inspect() } }
+        codecReport = result.getOrNull()
+        codecScanFailed = result.isFailure
+    }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -115,6 +128,7 @@ private fun ConverterScreen() {
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF080D18))
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
@@ -190,13 +204,51 @@ private fun ConverterScreen() {
         }
 
         Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121D30)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("DIAGNÓSTICO DO APARELHO", color = Color(0xFF61D9FF), fontWeight = FontWeight.Bold)
+                when {
+                    codecReport != null -> {
+                        val report = codecReport!!
+                        CapabilityLine(
+                            title = "Codificação HEVC Main 10",
+                            value = if (report.canEncodeMain10) "Compatível" else "Não detectada"
+                        )
+                        CapabilityLine(
+                            title = "Decodificação HEVC",
+                            value = if (report.canDecodeHevc) "Disponível" else "Não detectada"
+                        )
+                        Text(
+                            "Encoders Main 10: ${report.hevcMain10EncoderNames.size} • Decoders HEVC: ${report.hevcDecoderNames.size}",
+                            color = Color(0xFF9EACC2),
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            "A detecção do codec não garante, sozinha, metadados HDR10 corretos nem compatibilidade com toda resolução ou taxa de quadros.",
+                            color = Color(0xFF9EACC2),
+                            fontSize = 11.sp
+                        )
+                    }
+                    codecScanFailed -> Text(
+                        "Não foi possível consultar os codecs deste aparelho.",
+                        color = Color(0xFFFF8A80),
+                        fontSize = 12.sp
+                    )
+                    else -> Text("Analisando codecs e perfis de vídeo…", color = Color(0xFFD5DEEA), fontSize = 13.sp)
+                }
+            }
+        }
+
+        Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF18263B)),
             shape = RoundedCornerShape(20.dp)
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PIPELINE DE CONVERSÃO", color = Color(0xFF61D9FF), fontWeight = FontWeight.Bold)
                 Text(
-                    "A seleção e a leitura inicial do vídeo estão implementadas. A próxima etapa é detectar os codecs, perfis de 10 bits e recursos HDR do aparelho.",
+                    "A seleção de mídia e o diagnóstico inicial de codecs estão em desenvolvimento. A próxima etapa é validar formatos de cor, dimensões e transferência HDR antes de iniciar a codificação.",
                     color = Color(0xFFD5DEEA),
                     fontSize = 13.sp
                 )
@@ -213,10 +265,21 @@ private fun ConverterScreen() {
             Text("Iniciar conversão")
         }
         Text(
-            "Versão 0.1.0 • Prévia técnica",
+            "Versão 0.2.0 • Prévia técnica",
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
+    }
+}
+
+@Composable
+private fun CapabilityLine(title: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(title, color = Color(0xFFD5DEEA), fontSize = 12.sp)
+        Text(value, color = Color(0xFF9EACC2), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
