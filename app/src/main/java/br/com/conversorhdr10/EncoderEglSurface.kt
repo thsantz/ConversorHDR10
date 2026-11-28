@@ -21,6 +21,7 @@ class EncoderEglSurface(
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var windowSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var released = false
+    private var initialized = false
 
     init {
         require(nativeSurface.isValid) { "A superfície de entrada do encoder não é válida." }
@@ -28,10 +29,21 @@ class EncoderEglSurface(
     }
 
     private fun initialize(recordable: Boolean) {
+        try {
+            initializeResources(recordable)
+        } catch (failure: Throwable) {
+            releaseEglResources()
+            released = true
+            throw failure
+        }
+    }
+
+    private fun initializeResources(recordable: Boolean) {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         check(display != EGL14.EGL_NO_DISPLAY) { "Não foi possível obter o display EGL." }
         val versions = IntArray(2)
         checkEgl(EGL14.eglInitialize(display, versions, 0, versions, 1), "eglInitialize")
+        initialized = true
 
         val attributes = mutableListOf(
             EGL14.EGL_RED_SIZE, 8,
@@ -94,16 +106,36 @@ class EncoderEglSurface(
 
     override fun close() {
         if (released) return
+        releaseEglResources()
+        released = true
+    }
+
+    /**
+     * Best-effort cleanup is also used when initialization fails halfway through.
+     * This class must be closed on the GL thread that owns its EGL context.
+     */
+    private fun releaseEglResources() {
         if (display != EGL14.EGL_NO_DISPLAY) {
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            if (windowSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, windowSurface)
-            if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
+            runCatching {
+                EGL14.eglMakeCurrent(
+                    display,
+                    EGL14.EGL_NO_SURFACE,
+                    EGL14.EGL_NO_SURFACE,
+                    EGL14.EGL_NO_CONTEXT
+                )
+            }
+            if (windowSurface != EGL14.EGL_NO_SURFACE) {
+                runCatching { EGL14.eglDestroySurface(display, windowSurface) }
+            }
+            if (context != EGL14.EGL_NO_CONTEXT) {
+                runCatching { EGL14.eglDestroyContext(display, context) }
+            }
+            if (initialized) runCatching { EGL14.eglTerminate(display) }
         }
         windowSurface = EGL14.EGL_NO_SURFACE
         context = EGL14.EGL_NO_CONTEXT
         display = EGL14.EGL_NO_DISPLAY
-        released = true
+        initialized = false
     }
 
     private fun eglError(): String = "0x" + Integer.toHexString(EGL14.eglGetError())
