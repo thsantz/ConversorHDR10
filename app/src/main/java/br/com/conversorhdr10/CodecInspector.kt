@@ -105,7 +105,12 @@ object CodecInspector {
                     if (caps.profileLevels.any {
                             it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
                         }) main10Encoders += info.name
-                } else if (isAvc) avcEncoders += info.name
+                } else if (isAvc && caps.colorFormats.contains(
+                        MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                    )) {
+                    // The current SDR GPU path feeds the encoder through an EGL input Surface.
+                    avcEncoders += info.name
+                }
             }
         }
         return VideoCodecCompatibility(
