@@ -62,9 +62,9 @@ class ExtractorToDecoderFeeder(
         }
 
         val presentationTimeUs = extractor.sampleTime
-        require(presentationTimeUs >= 0L) {
-            "Timestamp inválido recebido do MediaExtractor."
-        }
+        // A valid extractor sample normally has a non-negative timestamp. Keep
+        // the codec input queue balanced even on unusual providers that report -1.
+        val safePresentationTimeUs = presentationTimeUs.coerceAtLeast(0L)
         val sampleFlags = extractor.sampleFlags
         val codecFlags = if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
             MediaCodec.BUFFER_FLAG_KEY_FRAME
@@ -76,7 +76,7 @@ class ExtractorToDecoderFeeder(
             inputIndex,
             0,
             sampleSize,
-            presentationTimeUs,
+            safePresentationTimeUs,
             codecFlags
         )
         extractor.advance()
