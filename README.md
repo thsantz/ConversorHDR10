@@ -17,6 +17,8 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Shader OpenGL ES para HDR10 PQ/Rec.2020 → SDR BT.709, com compilação/linkagem em runtime.
 - Renderer de um quadro sobre textura externa OES, com matriz de textura SurfaceTexture e parâmetros de luminância.
 - Base EGL para superfície de entrada do MediaCodec encoder, com timestamp de apresentação e troca de buffers.
+- Formato de saída AVC SDR com sinalização BT.709, entrada por superfície, bitrate e FPS configuráveis.
+- Wrapper inicial de encoder AVC SDR: seleção de encoder por suporte a superfície/resolução/FPS, criação da superfície de entrada, drenagem de buffers de saída e sinalização de EOS.
 - Ponte de superfície de decoder para textura OES, com captura de timestamp e matriz de transformação.
 - Ponte de quadro que coordena latch da textura, shader, timestamp de apresentação e envio do quadro à superfície EGL do encoder.
 - Testes unitários das funções de cor executados pelo GitHub Actions antes da geração do APK.
@@ -25,7 +27,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 
 - SDR → HDR10: ainda não existe processamento de pixels nem codificação de saída.
 - HDR10 → SDR: ainda não existe tone mapping.
-- Exportação de arquivo, áudio, progresso e cancelamento ainda não foram implementados.
+- Exportação de arquivo, muxagem de áudio, progresso e cancelamento ainda não foram implementados. O wrapper AVC atual ainda não está ligado ao pipeline gráfico nem ao MediaMuxer.
 
 As funções matemáticas de cor são uma base isolada e ainda não estão conectadas ao processamento dos quadros. Não existe conversão funcional nesta versão. A identificação de um perfil ou metadado não prova que o dispositivo consiga executar todo o pipeline. A pré-verificação atual consulta suporte anunciado para resolução e frame rate, mas ainda não valida buffers, formato de cor efetivamente negociado, estabilidade térmica ou muxagem em uma conversão completa.
 
@@ -40,7 +42,7 @@ As funções matemáticas de cor são uma base isolada e ainda não estão conec
 
 1. Inspeção de codecs e formatos de cor via Android MediaCodec.
 2. Pipeline de leitura/decodificação com MediaExtractor e MediaCodec.
-3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. Já existe uma ponte de quadro que liga textura OES, renderer e superfície EGL do encoder. Ainda falta orquestrar os ciclos de entrada/saída dos dois codecs, sincronizar áudio e vídeo, finalizar o encoder e validar o arquivo exportado.
+3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. Já existe uma ponte de quadro que liga textura OES, renderer e superfície EGL do encoder, além de um wrapper inicial de encoder AVC SDR. Ainda falta conectar os componentes, orquestrar os ciclos de entrada/saída, sincronizar áudio e vídeo, muxar e validar o arquivo exportado.
 4. Codificação HEVC Main 10 ou SDR e muxagem com MediaMuxer.
 5. Verificação dos metadados do arquivo gerado e testes em aparelhos reais.
 
