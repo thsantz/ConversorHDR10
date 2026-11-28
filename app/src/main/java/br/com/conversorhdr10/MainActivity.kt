@@ -212,13 +212,21 @@ private fun ConverterScreen() {
                             title = "Decodificação HEVC",
                             value = if (report.canDecodeHevc) "Disponível" else "Não detectada"
                         )
+                        CapabilityLine(
+                            title = "Decodificação HEVC Main 10",
+                            value = if (report.canDecodeMain10) "Detectada" else "Não detectada"
+                        )
+                        CapabilityLine(
+                            title = "Entrada P010 no encoder",
+                            value = if (report.canProcessP010OnEncoder) "Detectada" else "Não detectada"
+                        )
                         Text(
-                            "Encoders Main 10: ${report.hevcMain10EncoderNames.size} • Decoders HEVC: ${report.hevcDecoderNames.size}",
+                            "Encoders Main 10: ${report.hevcMain10EncoderNames.size} • Decoders Main 10: ${report.hevcMain10DecoderNames.size}",
                             color = Color(0xFF9EACC2),
                             fontSize = 11.sp
                         )
                         Text(
-                            "A detecção do codec não garante, sozinha, metadados HDR10 corretos nem compatibilidade com toda resolução ou taxa de quadros.",
+                            "O suporte Main 10 e P010 é apenas uma triagem. O app ainda precisa validar resolução, taxa de quadros, buffers e gravação de metadados HDR10 no aparelho.",
                             color = Color(0xFF9EACC2),
                             fontSize = 11.sp
                         )
