@@ -41,6 +41,12 @@ class SdrAvcEncoder private constructor(
             get() = flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
         val isEndOfStream: Boolean
             get() = flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+
+        /** Creates the platform metadata object expected by MediaMuxer.writeSampleData. */
+        fun toMediaCodecBufferInfo(): MediaCodec.BufferInfo =
+            MediaCodec.BufferInfo().apply {
+                set(offset, size, presentationTimeUs, flags)
+            }
     }
 
     /** Dequeue one encoder event. Release returned buffers after muxing. */
