@@ -275,7 +275,7 @@ private fun ConverterScreen() {
             Text("Iniciar conversão")
         }
         Text(
-            "Versão 0.5.0 • Compatibilidade por vídeo",
+            "Versão 0.6.0 • Base de processamento de cor",
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
