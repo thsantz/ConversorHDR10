@@ -18,6 +18,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Renderer de um quadro sobre textura externa OES, com matriz de textura SurfaceTexture e parâmetros de luminância.
 - Base EGL para superfície de entrada do MediaCodec encoder, com timestamp de apresentação e troca de buffers.
 - Ponte de superfície de decoder para textura OES, com captura de timestamp e matriz de transformação.
+- Ponte de quadro que coordena latch da textura, shader, timestamp de apresentação e envio do quadro à superfície EGL do encoder.
 - Testes unitários das funções de cor executados pelo GitHub Actions antes da geração do APK.
 
 ## O que ainda não funciona
@@ -39,7 +40,7 @@ As funções matemáticas de cor são uma base isolada e ainda não estão conec
 
 1. Inspeção de codecs e formatos de cor via Android MediaCodec.
 2. Pipeline de leitura/decodificação com MediaExtractor e MediaCodec.
-3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. Já existem peças isoladas para superfície do decoder, textura OES, renderer e superfície EGL do encoder; ainda falta orquestrar e sincronizar os dois codecs.
+3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado. Já existe uma ponte de quadro que liga textura OES, renderer e superfície EGL do encoder. Ainda falta orquestrar os ciclos de entrada/saída dos dois codecs, sincronizar áudio e vídeo, finalizar o encoder e validar o arquivo exportado.
 4. Codificação HEVC Main 10 ou SDR e muxagem com MediaMuxer.
 5. Verificação dos metadados do arquivo gerado e testes em aparelhos reais.
 
