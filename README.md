@@ -2,7 +2,7 @@
 
 Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR10 de 10 bits.
 
-> **Estado atual — versão 0.4.0 em desenvolvimento:** seleção de vídeos, leitura de metadados básicos, inspeção de faixas de vídeo e diagnóstico preliminar de codecs HEVC Main 10/P010. A conversão de vídeo ainda não está implementada.
+> **Estado atual — versão 0.5.0 em desenvolvimento:** seleção de vídeos, leitura de metadados básicos, inspeção de faixas de vídeo e diagnóstico preliminar de codecs HEVC Main 10/P010. A conversão de vídeo ainda não está implementada.
 
 ## O que já funciona
 
@@ -11,6 +11,8 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Inspeção das faixas com MediaExtractor.
 - Leitura de codec, dimensões, frame rate, perfil, padrão de cor, transferência PQ/HLG/SDR e presença de metadados estáticos HDR.
 - Diagnóstico de encoders HEVC Main 10, decoders HEVC Main 10 e indicação de entrada P010 em encoders compatíveis.
+- Pré-verificação por resolução e FPS para decodificadores AVC/HEVC e codificadores AVC/HEVC Main 10.
+- Retenção da permissão de leitura do vídeo selecionado, quando o provedor de arquivos permite.
 - Compilação automatizada de APK debug pelo GitHub Actions.
 
 ## O que ainda não funciona
@@ -19,7 +21,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - HDR10 → SDR: ainda não existe tone mapping.
 - Exportação de arquivo, áudio, progresso e cancelamento ainda não foram implementados.
 
-A identificação de um perfil ou metadado não prova que o dispositivo consiga executar todo o pipeline. A compatibilidade precisa ser validada para resolução, frame rate, buffers, formato de cor e muxagem.
+A identificação de um perfil ou metadado não prova que o dispositivo consiga executar todo o pipeline. A pré-verificação atual consulta suporte anunciado para resolução e frame rate, mas ainda não valida buffers, formato de cor efetivamente negociado, estabilidade térmica ou muxagem em uma conversão completa.
 
 ## Objetivo técnico
 
