@@ -240,7 +240,7 @@ private fun ConverterScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PIPELINE DE CONVERSÃO", color = Color(0xFF61D9FF), fontWeight = FontWeight.Bold)
                 Text(
-                    "A seleção de mídia e o diagnóstico inicial de codecs estão em desenvolvimento. A próxima etapa é validar formatos de cor, dimensões e transferência HDR antes de iniciar a codificação.",
+                    "Análise de faixas ativa: o app consulta codec, perfil, dimensões, sinalização de cor e transferência PQ/HLG/SDR. A codificação com tone mapping real ainda está em desenvolvimento.",
                     color = Color(0xFFD5DEEA),
                     fontSize = 13.sp
                 )
@@ -257,7 +257,7 @@ private fun ConverterScreen() {
             Text("Iniciar conversão")
         }
         Text(
-            "Versão 0.2.0 • Prévia técnica",
+            "Versão 0.3.0 • Análise de mídia",
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
@@ -285,7 +285,8 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
             totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
         )
         val mime = context.contentResolver.getType(uri) ?: "vídeo"
-        val trackDetails = VideoTrackInspector.inspect(context, uri).mapIndexed { index, track ->
+        val trackDetails = runCatching {
+            VideoTrackInspector.inspect(context, uri).mapIndexed { index, track ->
             val dimensions = if (track.width != null && track.height != null)
                 "${track.width} × ${track.height}" else "dimensões não informadas"
             val frameRate = track.frameRate?.let { " • ${it} fps" } ?: ""
@@ -296,6 +297,9 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
             "Faixa ${index + 1}: ${track.mime} • ${dimensions}${frameRate}\n" +
                 "${track.hdrAssessment}\nCor: ${track.standardLabel} • ${track.transferLabel}\n" +
                 "${profile} • ${hdrMetadata}"
+            }
+        }.getOrElse {
+            listOf("Não foi possível analisar as faixas de cor/HDR deste arquivo; os metadados básicos foram lidos.")
         }
         return VideoInfo(name, width, height, duration, mime, trackDetails)
     } finally {
