@@ -19,7 +19,7 @@ class SdrAvcEncoder private constructor(
     val inputSurface: Surface
 ) : AutoCloseable {
     private var released = false
-    private var eosSignaled = false
+    private var inputEosSignaled = false
 
     sealed interface Output {
         data object TryAgain : Output
@@ -29,7 +29,6 @@ class SdrAvcEncoder private constructor(
             val info: BufferInfo,
             val data: ByteBuffer?
         ) : Output
-        data object EndOfStream : Output
     }
 
     data class BufferInfo(
@@ -78,9 +77,9 @@ class SdrAvcEncoder private constructor(
 
     fun signalEndOfInputStream() {
         check(!released) { "Encoder já foi liberado." }
-        check(!eosSignaled) { "Fim do fluxo já foi sinalizado." }
+        check(!inputEosSignaled) { "Fim do fluxo de entrada já foi sinalizado." }
         codec.signalEndOfInputStream()
-        eosSignaled = true
+        inputEosSignaled = true
     }
 
     override fun close() {
