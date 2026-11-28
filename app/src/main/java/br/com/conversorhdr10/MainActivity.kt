@@ -3,6 +3,7 @@ package br.com.conversorhdr10
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -31,9 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,9 +54,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class ConversionMode(val title: String, val description: String) {
-    SDR_TO_HDR("SDR → HDR10", "Expansão de SDR para saída HDR10"),
-    HDR_TO_SDR("HDR10 → SDR", "Tone mapping para telas SDR")
+private enum class ConversionMode(val description: String) {
+    SDR_TO_HDR("Expansão de SDR para saída HDR10"),
+    HDR_TO_SDR("Tone mapping para telas SDR")
 }
 
 private data class VideoInfo(
@@ -66,8 +69,8 @@ private data class VideoInfo(
 
 @Composable
 private fun ConverterScreen() {
+    val context = LocalContext.current
     var mode by remember { mutableStateOf(ConversionMode.SDR_TO_HDR) }
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var videoInfo by remember { mutableStateOf<VideoInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -75,18 +78,37 @@ private fun ConverterScreen() {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            selectedUri = uri
             error = null
-            // O acesso persistente permite retomar o trabalho após fechar o app.
-            runCatching {
-                // O contrato OpenDocument concede permissão de leitura para a URI.
+            videoInfo = runCatching {
+                val name = context.contentResolver.query(
+                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                    } else null
+                } ?: "Vídeo selecionado"
+
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: "?"
+                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: "?"
+                    val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    val totalSeconds = durationMs / 1000
+                    val duration = String.format(
+                        Locale.getDefault(), "%02d:%02d:%02d",
+                        totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60
+                    )
+                    val mime = context.contentResolver.getType(uri) ?: "vídeo"
+                    VideoInfo(name, width, height, duration, mime)
+                } finally {
+                    retriever.release()
+                }
+            }.getOrElse {
+                error = "Não foi possível ler os dados desse vídeo."
+                null
             }
         }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(selectedUri) {
-        val uri = selectedUri ?: return@LaunchedEffect
-        // Metadados são lidos na Activity via contexto de aplicação fornecido abaixo.
     }
 
     Column(
@@ -174,7 +196,7 @@ private fun ConverterScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PIPELINE DE CONVERSÃO", color = Color(0xFF61D9FF), fontWeight = FontWeight.Bold)
                 Text(
-                    "A seleção de mídia está pronta. A próxima etapa é detectar os codecs e perfis HDR10 suportados pelo aparelho antes de habilitar a conversão.",
+                    "A seleção e a leitura inicial do vídeo estão implementadas. A próxima etapa é detectar os codecs, perfis de 10 bits e recursos HDR do aparelho.",
                     color = Color(0xFFD5DEEA),
                     fontSize = 13.sp
                 )
@@ -184,7 +206,7 @@ private fun ConverterScreen() {
 
         Spacer(Modifier.height(2.dp))
         Button(
-            onClick = { /* A conversão será habilitada após o pipeline ser implementado e testado. */ },
+            onClick = { },
             enabled = false,
             modifier = Modifier.fillMaxWidth()
         ) {
