@@ -18,14 +18,18 @@ data class CodecReport(
 }
 
 data class VideoCodecCompatibility(
+    val hevcDecoders: List<String>,
     val hevcMain10Decoders: List<String>,
+    val avcDecoders: List<String>,
     val hevcMain10Encoders: List<String>,
     val avcEncoders: List<String>,
     val sizeAndRateChecked: Boolean
 ) {
-    val canDecodeInput: Boolean get() = hevcMain10Decoders.isNotEmpty()
+    val canDecodeHevcInput: Boolean get() = hevcDecoders.isNotEmpty()
+    val canDecodeMain10Input: Boolean get() = hevcMain10Decoders.isNotEmpty()
+    val canDecodeAvcInput: Boolean get() = avcDecoders.isNotEmpty()
     val canEncodeHdr10Output: Boolean get() = hevcMain10Encoders.isNotEmpty()
-    val canEncodeSdrOutput: Boolean get() = avcEncoders.isNotEmpty() || hevcMain10Encoders.isNotEmpty()
+    val canEncodeSdrOutput: Boolean get() = avcEncoders.isNotEmpty()
 }
 
 object CodecInspector {
@@ -35,33 +39,24 @@ object CodecInspector {
         val main10Decoders = mutableListOf<String>()
         val p010Encoders = mutableListOf<String>()
 
-        val codecInfos = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
-        for (info in codecInfos) {
+        for (info in MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos) {
             val hevcType = info.supportedTypes.firstOrNull {
                 it.equals("video/hevc", ignoreCase = true)
             } ?: continue
-
-            val capabilities = runCatching {
-                info.getCapabilitiesForType(hevcType)
-            }.getOrNull() ?: continue
-
+            val capabilities = runCatching { info.getCapabilitiesForType(hevcType) }.getOrNull() ?: continue
             val hasMain10 = capabilities.profileLevels.any {
                 it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
             }
-
             if (info.isEncoder) {
                 if (hasMain10) encoders += info.name
                 if (Build.VERSION.SDK_INT >= 31 &&
                     capabilities.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010)
-                ) {
-                    p010Encoders += info.name
-                }
+                ) p010Encoders += info.name
             } else {
                 decoders += info.name
                 if (hasMain10) main10Decoders += info.name
             }
         }
-
         return CodecReport(
             hevcMain10EncoderNames = encoders.distinct(),
             hevcDecoderNames = decoders.distinct(),
@@ -72,48 +67,54 @@ object CodecInspector {
     }
 
     /**
-     * Checks whether codecs advertise support for the selected video's dimensions and frame rate.
-     * This is a capability preflight only; it does not guarantee successful encoding on every device.
+     * Capability preflight for the selected dimensions and frame rate.
+     * Advertised support is not a guarantee of a successful end-to-end transcode.
      */
     fun inspectForVideo(width: Int, height: Int, frameRate: Int?): VideoCodecCompatibility {
-        val decoders = mutableListOf<String>()
+        val hevcDecoders = mutableListOf<String>()
+        val main10Decoders = mutableListOf<String>()
+        val avcDecoders = mutableListOf<String>()
         val main10Encoders = mutableListOf<String>()
         val avcEncoders = mutableListOf<String>()
+        if (width <= 0 || height <= 0) {
+            return VideoCodecCompatibility(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), false)
+        }
         val fps = (frameRate ?: 30).coerceIn(1, 240).toDouble()
 
         for (info in MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos) {
             for (type in info.supportedTypes) {
                 val isHevc = type.equals("video/hevc", ignoreCase = true)
                 val isAvc = type.equals("video/avc", ignoreCase = true)
-                if (!isHevc && !(info.isEncoder && isAvc)) continue
-
+                if (!isHevc && !isAvc) continue
                 val caps = runCatching { info.getCapabilitiesForType(type) }.getOrNull() ?: continue
-                val sizeSupported = runCatching {
+                val supportsSize = runCatching {
                     val video = caps.videoCapabilities ?: return@runCatching false
                     video.areSizeAndRateSupported(width, height, fps) ||
                         video.areSizeAndRateSupported(height, width, fps)
                 }.getOrDefault(false)
-                if (!sizeSupported) continue
+                if (!supportsSize) continue
 
-                if (!info.isEncoder && isHevc) {
-                    if (caps.profileLevels.any {
-                            it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
-                        }) decoders += info.name
-                } else if (info.isEncoder && isHevc) {
+                if (!info.isEncoder) {
+                    if (isHevc) {
+                        hevcDecoders += info.name
+                        if (caps.profileLevels.any {
+                                it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
+                            }) main10Decoders += info.name
+                    } else if (isAvc) avcDecoders += info.name
+                } else if (isHevc) {
                     if (caps.profileLevels.any {
                             it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
                         }) main10Encoders += info.name
-                } else if (info.isEncoder && isAvc) {
-                    avcEncoders += info.name
-                }
+                } else if (isAvc) avcEncoders += info.name
             }
         }
-
         return VideoCodecCompatibility(
-            hevcMain10Decoders = decoders.distinct(),
-            hevcMain10Encoders = main10Encoders.distinct(),
-            avcEncoders = avcEncoders.distinct(),
-            sizeAndRateChecked = width > 0 && height > 0
+            hevcDecoders.distinct(),
+            main10Decoders.distinct(),
+            avcDecoders.distinct(),
+            main10Encoders.distinct(),
+            avcEncoders.distinct(),
+            true
         )
     }
 }
