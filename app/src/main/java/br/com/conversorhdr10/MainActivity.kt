@@ -97,6 +97,12 @@ private fun ConverterScreen() {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
             error = null
             isReadingVideo = true
             coroutineScope.launch {
@@ -269,7 +275,7 @@ private fun ConverterScreen() {
             Text("Iniciar conversão")
         }
         Text(
-            "Versão 0.4.0 • Diagnóstico HDR avançado",
+            "Versão 0.5.0 • Compatibilidade por vídeo",
             color = Color(0xFF71819A),
             fontSize = 11.sp
         )
@@ -328,11 +334,13 @@ private fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo
                 listOf(
                     "Compatibilidade para ${videoWidth} × ${videoHeight}:",
                     "Decoder HEVC Main10 nesta resolução/FPS: " +
-                        if (compatibility.canDecodeInput) "encontrado" else "não confirmado",
+                        if (compatibility.canDecodeMain10Input) "encontrado" else "não confirmado",
                     "Encoder HEVC Main10 nesta resolução/FPS: " +
                         if (compatibility.canEncodeHdr10Output) "encontrado" else "não confirmado",
+                    "Decoder AVC para entrada SDR: " +
+                        if (compatibility.canDecodeAvcInput) "encontrado" else "não confirmado",
                     "Encoder AVC para saída SDR nesta resolução/FPS: " +
-                        if (compatibility.avcEncoders.isNotEmpty()) "encontrado" else "não confirmado",
+                        if (compatibility.canEncodeSdrOutput) "encontrado" else "não confirmado",
                     "A consulta de capacidade não substitui um teste real de codificação."
                 )
             }.getOrElse {
