@@ -16,11 +16,12 @@ object Hdr10ToSdrShader {
     const val VERTEX_SHADER = """
         attribute vec4 aPosition;
         attribute vec2 aTexCoord;
+        uniform mat4 uTextureMatrix;
         varying vec2 vTexCoord;
 
         void main() {
             gl_Position = aPosition;
-            vTexCoord = aTexCoord;
+            vTexCoord = (uTextureMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
         }
     """
 
