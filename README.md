@@ -1,44 +1,59 @@
 # Conversor HDR10
 
-Aplicativo Android para preparar e converter vídeos entre SDR e HDR10 (10 bits).
+Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR10 de 10 bits.
 
-> **Estado atual:** fundação do aplicativo. A seleção de vídeo e a leitura básica de metadados estão implementadas. A conversão ainda não está implementada; não há APK de produção nesta etapa.
+> **Estado atual — versão 0.4.0 em desenvolvimento:** seleção de vídeos, leitura de metadados básicos, inspeção de faixas de vídeo e diagnóstico preliminar de codecs HEVC Main 10/P010. A conversão de vídeo ainda não está implementada.
 
-## Objetivo
+## O que já funciona
 
-- SDR → HDR10: gerar uma saída HEVC Main 10 com sinalização HDR10 quando o dispositivo e o pipeline permitirem.
-- HDR10 → SDR: aplicar tone mapping para uma saída SDR compatível.
-- Preservar áudio quando possível, informar limitações do dispositivo e não sobrescrever o arquivo original.
+- Seleção de vídeo pelo seletor nativo do Android.
+- Leitura assíncrona de nome, dimensões, duração e tipo de mídia.
+- Inspeção das faixas com MediaExtractor.
+- Leitura de codec, dimensões, frame rate, perfil, padrão de cor, transferência PQ/HLG/SDR e presença de metadados estáticos HDR.
+- Diagnóstico de encoders HEVC Main 10, decoders HEVC Main 10 e indicação de entrada P010 em encoders compatíveis.
+- Compilação automatizada de APK debug pelo GitHub Actions.
 
-## Decisões técnicas
+## O que ainda não funciona
 
-O projeto começa sem FFmpegKit. O FFmpegKit original foi descontinuado e não será tratado como dependência confiável sem auditoria de manutenção, artefatos, licenças e compatibilidade.
+- SDR → HDR10: ainda não existe processamento de pixels nem codificação de saída.
+- HDR10 → SDR: ainda não existe tone mapping.
+- Exportação de arquivo, áudio, progresso e cancelamento ainda não foram implementados.
 
-A implementação será avaliada em etapas:
-1. Inspecionar codecs, perfis, capacidades HDR e suporte a HEVC Main 10 via Android MediaCodec.
-2. Construir um pipeline de transcodificação com MediaExtractor/MediaCodec e muxagem MP4.
-3. Implementar tone mapping HDR→SDR e uma transformação SDR→HDR10 explicitamente identificada como expansão/estilização, não recuperação de HDR original.
-4. Validar sinalização de primárias, transferência, matriz, profundidade de bits e metadados HDR10 no arquivo final.
-5. Testar em aparelhos reais; suporte varia conforme fabricante, SoC e Android.
+A identificação de um perfil ou metadado não prova que o dispositivo consiga executar todo o pipeline. A compatibilidade precisa ser validada para resolução, frame rate, buffers, formato de cor e muxagem.
 
-## Requisitos
+## Objetivo técnico
 
-- Android Studio recente
+- SDR → HDR10: expansão visual real, com processamento de imagem e saída HEVC Main 10 sinalizada corretamente. Isso não recupera detalhes HDR ausentes na fonte.
+- HDR10 → SDR: tone mapping real para faixa dinâmica SDR.
+- Preservar áudio quando possível e nunca sobrescrever o original.
+- Validar primárias, transferência, matriz, faixa de cor, profundidade de bits e metadados HDR10 no arquivo final.
+
+## Arquitetura planejada
+
+1. Inspeção de codecs e formatos de cor via Android MediaCodec.
+2. Pipeline de leitura/decodificação com MediaExtractor e MediaCodec.
+3. Processamento de cor e tone mapping em GPU/CPU conforme suporte validado.
+4. Codificação HEVC Main 10 ou SDR e muxagem com MediaMuxer.
+5. Verificação dos metadados do arquivo gerado e testes em aparelhos reais.
+
+O projeto não depende de FFmpegKit neste momento. Qualquer dependência externa futura deverá passar por avaliação de manutenção, licença, artefatos e compatibilidade.
+
+## Requisitos de desenvolvimento
+
 - JDK 17
 - Android SDK Platform 35
 - Gradle 8.11.1
+- Android Studio recente
 
-## Compilar
-
-Abra a pasta no Android Studio e execute a tarefa `assembleDebug`, ou use Gradle 8.11.1 instalado:
+Compilar com:
 
 ```bash
 gradle assembleDebug
 ```
 
-## Honestidade sobre SDR→HDR
+## Aviso sobre SDR → HDR
 
-Converter SDR para um contêiner sinalizado como HDR10 não recupera detalhes de brilho, cor ou faixa dinâmica que não existem na fonte. O aplicativo deverá distinguir uma expansão visual SDR→HDR10 de uma conversão HDR genuína.
+Apenas sinalizar um arquivo SDR como HDR10 não o converte. A implementação deverá transformar os pixels, converter corretamente o espaço de cor e produzir sinalização HDR coerente. O app deverá identificar claramente qualquer expansão estética em vez de apresentá-la como recuperação de HDR original.
 
 ## Licença
 
