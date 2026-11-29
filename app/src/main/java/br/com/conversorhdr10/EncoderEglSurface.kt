@@ -16,7 +16,8 @@ import android.view.Surface
 class EncoderEglSurface(
     private val nativeSurface: Surface,
     recordable: Boolean = true,
-    private val rgbComponentBits: Int = 8
+    private val rgbComponentBits: Int = 8,
+    private val useHdr10PqColorSpace: Boolean = false
 ) : AutoCloseable {
     /** Framebuffer component sizes only; this does not establish HDR10 signaling. */
     var selectedRgbComponentBits: Int = 0
@@ -68,6 +69,20 @@ class EncoderEglSurface(
         }
         attributes += EGL14.EGL_NONE
 
+        if (useHdr10PqColorSpace) {
+            val extensions = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty()
+                .split(' ')
+                .filter { it.isNotBlank() }
+                .toSet()
+            check("EGL_KHR_gl_colorspace" in extensions &&
+                "EGL_EXT_gl_colorspace_bt2020_pq" in extensions) {
+                "O dispositivo não anuncia EGL_KHR_gl_colorspace e EGL_EXT_gl_colorspace_bt2020_pq."
+            }
+            check(rgbComponentBits >= 10) {
+                "A superfície PQ HDR10 exige solicitação de framebuffer RGB de pelo menos 10 bits."
+            }
+        }
+
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         checkEgl(
@@ -100,8 +115,16 @@ class EncoderEglSurface(
         )
         check(context != EGL14.EGL_NO_CONTEXT) { "Não foi possível criar contexto OpenGL ES 2." }
 
+        val surfaceAttributes = if (useHdr10PqColorSpace) {
+            intArrayOf(
+                EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_BT2020_PQ_EXT,
+                EGL14.EGL_NONE
+            )
+        } else {
+            intArrayOf(EGL14.EGL_NONE)
+        }
         windowSurface = EGL14.eglCreateWindowSurface(
-            display, config, nativeSurface, intArrayOf(EGL14.EGL_NONE), 0
+            display, config, nativeSurface, surfaceAttributes, 0
         )
         check(windowSurface != EGL14.EGL_NO_SURFACE) {
             "Não foi possível criar a superfície EGL do encoder: ${eglError()}"
@@ -173,6 +196,12 @@ class EncoderEglSurface(
     }
 
     private fun eglError(): String = "0x" + Integer.toHexString(EGL14.eglGetError())
+
+    private companion object {
+        // EGL_KHR_gl_colorspace / EGL_EXT_gl_colorspace_bt2020_pq values.
+        const val EGL_GL_COLORSPACE_KHR = 0x309D
+        const val EGL_GL_COLORSPACE_BT2020_PQ_EXT = 0x3340
+    }
     private fun checkEgl(success: Boolean, operation: String) {
         check(success) { "$operation falhou: ${eglError()}" }
     }
