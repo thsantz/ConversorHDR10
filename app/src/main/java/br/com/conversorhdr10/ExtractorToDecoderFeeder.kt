@@ -40,6 +40,14 @@ class ExtractorToDecoderFeeder(
     fun feedOneSample(): FeedResult {
         if (eosQueued) return FeedResult.EndOfStreamAlreadyQueued
 
+        // MediaExtractor exposes encrypted samples separately from their payload.
+        // This feeder intentionally supports clear samples only: never queue DRM
+        // bytes as if they were ordinary compressed video.
+        val pendingFlags = extractor.sampleFlags
+        check(pendingFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) {
+            "A faixa contém amostras criptografadas/DRM; este pipeline ainda não oferece suporte a conteúdo protegido."
+        }
+
         val inputIndex = decoder.dequeueInputBuffer(0L)
         if (inputIndex < 0) return FeedResult.DecoderInputUnavailable
 
@@ -66,11 +74,17 @@ class ExtractorToDecoderFeeder(
         // the codec input queue balanced even on unusual providers that report -1.
         val safePresentationTimeUs = presentationTimeUs.coerceAtLeast(0L)
         val sampleFlags = extractor.sampleFlags
-        val codecFlags = if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-            MediaCodec.BUFFER_FLAG_KEY_FRAME
-        } else {
-            0
-        }
+        val codecFlags =
+            (if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                MediaCodec.BUFFER_FLAG_KEY_FRAME
+            } else {
+                0
+            }) or
+            (if (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME != 0) {
+                MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+            } else {
+                0
+            })
 
         decoder.queueInputBuffer(
             inputIndex,
