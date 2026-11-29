@@ -63,6 +63,36 @@ object ColorScience {
         0.2627 * rgb.r + 0.6780 * rgb.g + 0.0593 * rgb.b
 
     /**
+     * Baseline SDR BT.709 to HDR10 signal mapping.
+     *
+     * Decodes BT.709 nonlinear RGB, converts linear primaries to Rec.2020,
+     * assigns a fixed SDR reference white in absolute nits, then applies ST 2084.
+     * This does not create highlight detail that was absent from the SDR source;
+     * it only places the SDR image at a defined luminance inside the PQ container.
+     *
+     * Returned components are normalized PQ code values in the 0..1 range.
+     */
+    fun sdr709ToHdr10Pq(
+        bt709Rgb: Rgb,
+        sdrWhiteNits: Double = 203.0
+    ): Rgb {
+        require(sdrWhiteNits in 1.0..10000.0) {
+            "SDR reference white must be between 1 and 10000 nits"
+        }
+        val linear709 = Rgb(
+            bt709ToLinear(bt709Rgb.r),
+            bt709ToLinear(bt709Rgb.g),
+            bt709ToLinear(bt709Rgb.b)
+        )
+        val linear2020 = rec709ToRec2020(linear709)
+        return Rgb(
+            nitsToPq((linear2020.r * sdrWhiteNits).coerceIn(0.0, 10000.0)),
+            nitsToPq((linear2020.g * sdrWhiteNits).coerceIn(0.0, 10000.0)),
+            nitsToPq((linear2020.b * sdrWhiteNits).coerceIn(0.0, 10000.0))
+        )
+    }
+
+    /**
      * Simple luminance-preserving Reinhard tone map.
      * Input RGB is linear Rec.2020 in nits; output is linear Rec.709-relative SDR
      * where 1.0 represents sdrWhiteNits. This is a baseline operator, not a
