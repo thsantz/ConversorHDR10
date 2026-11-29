@@ -22,6 +22,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Wrapper inicial de encoder HEVC Main 10 com seleção por perfil, entrada Surface e suporte anunciado a resolução/FPS; ainda não está conectado ao pipeline de quadros/muxagem.
 - Wrapper inicial de encoder AVC SDR: seleção de encoder por suporte a superfície/resolução/FPS, criação da superfície de entrada, drenagem de buffers de saída e sinalização de EOS.
 - Sessão inicial de muxagem MP4 com registro de faixas, início controlado do contêiner, escrita de amostras com validação de limites e finalização/liberação segura.
+- Copiador inicial de áudio comprimido para passthrough: transfere uma amostra por chamada de um MediaExtractor separado para uma faixa já registrada no muxer, preserva timestamps e rejeita amostras criptografadas/DRM. Exige que o muxer já esteja iniciado e ainda não está conectado à orquestração de vídeo.
 - Alimentador inicial de amostras comprimidas: transfere um pacote por chamada do MediaExtractor para buffers de entrada do decoder, sinaliza EOS uma única vez e permite alternar alimentação com drenagem de saída.
 - Drenador inicial de saída do decoder: libera um buffer por chamada diretamente para a Surface, informa timestamp, mudanças de formato e EOS sem copiar pixels para a CPU.
 - Ponte de superfície de decoder para textura OES, com captura de timestamp e matriz de transformação.
@@ -32,7 +33,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 ## O que ainda não funciona
 
 - Ainda não existe transcodificação completa de ponta a ponta para nenhuma direção. Os shaders e as pontes GPU de um quadro foram adicionados, mas não estão integrados à orquestração de leitura, decoder, encoder e muxer.
-- Exportação de arquivo, muxagem de áudio, progresso e cancelamento ainda não foram implementados. O alimentador e o drenador do decoder, wrapper AVC, ponte gráfica e sessão MP4 ainda não estão ligados por uma orquestração de transcodificação.
+- A exportação de arquivo de ponta a ponta, sincronização de áudio/vídeo, progresso e cancelamento ainda não foram implementados. Existem componentes isolados de passthrough de áudio e muxagem, mas ainda não estão conectados à orquestração de transcodificação.
 
 As funções matemáticas de cor e os shaders GPU agora formam etapas separadas de processamento por quadro. A ponte SDR → HDR10 decodifica BT.709, converte primárias Rec.709 para Rec.2020, atribui branco de referência SDR em nits e codifica ST 2084 PQ. Ela não cria detalhes HDR inexistentes na fonte. A ponte HDR10 → SDR aplica uma curva de tone mapping básica. Nenhuma das duas pontes, isoladamente, produz um arquivo convertido: a orquestração completa ainda não existe. A identificação de um perfil ou metadado não prova que o dispositivo consiga executar todo o pipeline. A pré-verificação atual consulta suporte anunciado para resolução e frame rate, mas ainda não valida buffers, formato de cor efetivamente negociado, estabilidade térmica ou muxagem em uma conversão completa.
 
