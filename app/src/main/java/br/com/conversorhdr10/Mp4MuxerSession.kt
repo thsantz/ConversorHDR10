@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.nio.ByteBuffer
+import java.io.FileDescriptor
 
 /**
  * Small, thread-confined MP4 muxer session.
@@ -14,16 +15,22 @@ import java.nio.ByteBuffer
  *
  * This class does not decode, encode, copy audio, or create an output destination.
  */
-class Mp4MuxerSession(outputPath: String) : AutoCloseable {
-    private val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+class Mp4MuxerSession private constructor(private val muxer: MediaMuxer) : AutoCloseable {
+    /** Creates an MP4 muxer at a filesystem path. */
+    constructor(outputPath: String) : this(createPathMuxer(outputPath))
+
+    /**
+     * Creates an MP4 muxer for a SAF/content-resolver destination descriptor.
+     * The caller must keep the descriptor open until this session is finished.
+     */
+    constructor(outputFileDescriptor: FileDescriptor) : this(
+        MediaMuxer(outputFileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    )
     private var started = false
     private var released = false
     private var stopped = false
     private val trackIndices = mutableSetOf<Int>()
 
-    init {
-        require(outputPath.isNotBlank()) { "O caminho de saída não pode estar vazio." }
-    }
 
     /** Add a track before start(); returns the index required by writeSample(). */
     fun addTrack(format: MediaFormat): Int {
@@ -84,5 +91,12 @@ class Mp4MuxerSession(outputPath: String) : AutoCloseable {
 
     private fun checkUsable() {
         check(!released) { "A sessão do muxer já foi liberada." }
+    }
+
+    companion object {
+        private fun createPathMuxer(outputPath: String): MediaMuxer {
+            require(outputPath.isNotBlank()) { "O caminho de saída não pode estar vazio." }
+            return MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        }
     }
 }
