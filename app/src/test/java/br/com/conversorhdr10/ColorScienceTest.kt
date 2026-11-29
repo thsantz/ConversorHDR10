@@ -37,6 +37,22 @@ class ColorScienceTest {
     }
 
     @Test
+    fun sdrWhiteMapsToConfiguredAbsolutePqLuminance() {
+        val mapped = ColorScience.sdr709ToHdr10Pq(Rgb(1.0, 1.0, 1.0), 203.0)
+        listOf(mapped.r, mapped.g, mapped.b).forEach { pq ->
+            assertEquals(203.0, ColorScience.pqToNits(pq), 0.02)
+        }
+    }
+
+    @Test
+    fun sdrBlackMapsToPqBlackAndOutputStaysNormalized() {
+        val black = ColorScience.sdr709ToHdr10Pq(Rgb(0.0, 0.0, 0.0))
+        assertEquals(0.0, ColorScience.pqToNits(black.r), 0.001)
+        val mapped = ColorScience.sdr709ToHdr10Pq(Rgb(0.18, 0.5, 0.9))
+        listOf(mapped.r, mapped.g, mapped.b).forEach { assertTrue(it in 0.0..1.0) }
+    }
+
+    @Test
     fun toneMappingKeepsOutputWithinSdrRange() {
         val mapped = ColorScience.toneMapHdrToSdr(Rgb(1000.0, 500.0, 100.0))
         listOf(mapped.r, mapped.g, mapped.b).forEach {
