@@ -16,7 +16,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Núcleo matemático inicial de cor: PQ/ST 2084, transferência BT.709, matrizes Rec.709/Rec.2020 e tone mapping Reinhard básico.
 - Shader OpenGL ES para HDR10 PQ/Rec.2020 → SDR BT.709, com compilação/linkagem em runtime.
 - Renderer de um quadro sobre textura externa OES, com matriz de textura SurfaceTexture e parâmetros de luminância.
-- Base EGL para superfície de entrada do MediaCodec encoder, com timestamp de apresentação e troca de buffers.
+- Base EGL para superfície de entrada do MediaCodec encoder, com timestamp de apresentação e troca de buffers; seleção opcional de configuração RGB de 10 bits/alpha de 2 bits, verificando os tamanhos reais dos componentes retornados pelo EGL. O padrão continua sendo 8 bits. Essa seleção isolada não configura dataspace PQ/BT.2020 e não representa uma saída HDR10 completa.
 - Formato de saída AVC SDR com sinalização BT.709, entrada por superfície, bitrate e FPS configuráveis.
 - Wrapper inicial de encoder AVC SDR: seleção de encoder por suporte a superfície/resolução/FPS, criação da superfície de entrada, drenagem de buffers de saída e sinalização de EOS.
 - Sessão inicial de muxagem MP4 com registro de faixas, início controlado do contêiner, escrita de amostras com validação de limites e finalização/liberação segura.
