@@ -15,8 +15,14 @@ import android.view.Surface
  */
 class EncoderEglSurface(
     private val nativeSurface: Surface,
-    recordable: Boolean = true
+    recordable: Boolean = true,
+    private val rgbComponentBits: Int = 8
 ) : AutoCloseable {
+    /** Framebuffer component sizes only; this does not establish HDR10 signaling. */
+    var selectedRgbComponentBits: Int = 0
+        private set
+    var selectedAlphaComponentBits: Int = 0
+        private set
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var windowSurface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -25,6 +31,9 @@ class EncoderEglSurface(
 
     init {
         require(nativeSurface.isValid) { "A superfície de entrada do encoder não é válida." }
+        require(rgbComponentBits == 8 || rgbComponentBits == 10) {
+            "A superfície EGL aceita apenas seleção RGB de 8 ou 10 bits."
+        }
         initialize(recordable)
     }
 
@@ -46,10 +55,11 @@ class EncoderEglSurface(
         initialized = true
 
         val attributes = mutableListOf(
-            EGL14.EGL_RED_SIZE, 8,
-            EGL14.EGL_GREEN_SIZE, 8,
-            EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_ALPHA_SIZE, 8,
+            // Component sizes are minimum requirements for eglChooseConfig.
+            EGL14.EGL_RED_SIZE, rgbComponentBits,
+            EGL14.EGL_GREEN_SIZE, rgbComponentBits,
+            EGL14.EGL_BLUE_SIZE, rgbComponentBits,
+            EGL14.EGL_ALPHA_SIZE, if (rgbComponentBits == 10) 2 else 8,
             EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT
         )
         if (recordable) {
@@ -68,6 +78,21 @@ class EncoderEglSurface(
             "eglChooseConfig"
         )
         val config = checkNotNull(configs[0]) { "Nenhuma configuração EGL compatível." }
+        selectedRgbComponentBits = minOf(
+            queryConfigAttribute(config, EGL14.EGL_RED_SIZE),
+            queryConfigAttribute(config, EGL14.EGL_GREEN_SIZE),
+            queryConfigAttribute(config, EGL14.EGL_BLUE_SIZE)
+        )
+        selectedAlphaComponentBits = queryConfigAttribute(config, EGL14.EGL_ALPHA_SIZE)
+        check(selectedRgbComponentBits >= rgbComponentBits) {
+            "A configuração EGL retornou apenas $selectedRgbComponentBits bits RGB; " +
+                "$rgbComponentBits bits foram solicitados."
+        }
+        if (rgbComponentBits == 10) {
+            check(selectedAlphaComponentBits >= 2) {
+                "A configuração EGL de 10 bits não possui alpha de pelo menos 2 bits."
+            }
+        }
 
         context = EGL14.eglCreateContext(
             display, config, EGL14.EGL_NO_CONTEXT,
@@ -136,6 +161,15 @@ class EncoderEglSurface(
         context = EGL14.EGL_NO_CONTEXT
         display = EGL14.EGL_NO_DISPLAY
         initialized = false
+    }
+
+    private fun queryConfigAttribute(config: EGLConfig, attribute: Int): Int {
+        val value = IntArray(1)
+        checkEgl(
+            EGL14.eglGetConfigAttrib(display, config, attribute, value, 0),
+            "eglGetConfigAttrib"
+        )
+        return value[0]
     }
 
     private fun eglError(): String = "0x" + Integer.toHexString(EGL14.eglGetError())
