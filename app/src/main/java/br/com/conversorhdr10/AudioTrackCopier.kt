@@ -2,6 +2,7 @@ package br.com.conversorhdr10
 
 import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.os.Build
 import java.nio.ByteBuffer
 
 /**
@@ -17,7 +18,8 @@ class AudioTrackCopier(
     private val extractor: MediaExtractor,
     private val muxer: Mp4MuxerSession,
     private val muxerTrackIndex: Int,
-    private val initialBufferBytes: Int = DEFAULT_BUFFER_BYTES
+    initialBufferBytes: Int = DEFAULT_BUFFER_BYTES,
+    private val maxBufferBytes: Int = MAX_BUFFER_BYTES
 ) {
     sealed interface CopyResult {
         data object SampleWritten : CopyResult
@@ -25,11 +27,14 @@ class AudioTrackCopier(
     }
 
     private var endOfStream = false
-    private val sampleBuffer: ByteBuffer
+    private var sampleBuffer: ByteBuffer
 
     init {
         require(muxerTrackIndex >= 0) { "Índice da faixa de áudio inválido." }
         require(initialBufferBytes >= MIN_BUFFER_BYTES) { "Buffer inicial muito pequeno." }
+        require(maxBufferBytes >= initialBufferBytes) {
+            "O limite máximo do buffer não pode ser menor que o buffer inicial."
+        }
         val currentTrack = extractor.sampleTrackIndex
         check(currentTrack >= 0) {
             "O extractor não está posicionado em uma amostra de áudio."
@@ -50,6 +55,7 @@ class AudioTrackCopier(
             "A faixa de áudio contém amostras criptografadas/DRM; cópia protegida não suportada."
         }
 
+        ensureCapacityForCurrentSample()
         sampleBuffer.clear()
         val sampleSize = extractor.readSampleData(sampleBuffer, 0)
         if (sampleSize < 0) {
@@ -57,7 +63,7 @@ class AudioTrackCopier(
             return CopyResult.EndOfStream
         }
         check(sampleSize <= sampleBuffer.capacity()) {
-            "A amostra de áudio excede o buffer (" + sampleSize + " bytes). Aumente initialBufferBytes."
+            "A amostra de áudio excede o limite do buffer. Aumente maxBufferBytes se necessário."
         }
 
         val presentationTimeUs = extractor.sampleTime
@@ -74,11 +80,30 @@ class AudioTrackCopier(
         return CopyResult.SampleWritten
     }
 
+    /**
+     * On API 28+, MediaExtractor exposes the pending sample size, allowing the
+     * direct buffer to grow before readSampleData(). Older Android versions keep
+     * the configured initial capacity because the sample size is not queryable.
+     */
+    private fun ensureCapacityForCurrentSample() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+
+        val sampleSize = extractor.sampleSize
+        if (sampleSize < 0L) return
+        require(sampleSize <= maxBufferBytes.toLong()) {
+            "A amostra de áudio tem $sampleSize bytes e excede o limite configurado de $maxBufferBytes bytes."
+        }
+        if (sampleSize > sampleBuffer.capacity().toLong()) {
+            sampleBuffer = ByteBuffer.allocateDirect(sampleSize.toInt())
+        }
+    }
+
     val isEndOfStream: Boolean
         get() = endOfStream
 
     companion object {
         const val DEFAULT_BUFFER_BYTES = 2 * 1024 * 1024
         const val MIN_BUFFER_BYTES = 64 * 1024
+        const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
     }
 }
