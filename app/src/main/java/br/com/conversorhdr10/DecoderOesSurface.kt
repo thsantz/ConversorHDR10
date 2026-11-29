@@ -5,6 +5,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.view.Surface
 import android.os.Handler
+import android.os.Build
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -18,6 +19,16 @@ class DecoderOesSurface(width: Int, height: Int) : AutoCloseable {
     val surfaceTexture: SurfaceTexture
     val decoderSurface: Surface
     private val released = AtomicBoolean(false)
+
+    /**
+     * Dataspace reported by SurfaceTexture for the most recently latched frame.
+     * Available on Android 13 (API 33) and newer; null on older versions.
+     *
+     * This is diagnostic metadata, not proof that the decoder preserved the
+     * original bit depth or that the RGB texture is still in the source encoding.
+     */
+    var lastDataSpace: Int? = null
+        private set
 
     init {
         require(width > 0 && height > 0) { "Dimensões do decoder inválidas." }
@@ -56,6 +67,11 @@ class DecoderOesSurface(width: Int, height: Int) : AutoCloseable {
         require(matrix.size == 16) { "A matriz de transformação deve conter 16 valores." }
         surfaceTexture.updateTexImage()
         surfaceTexture.getTransformMatrix(matrix)
+        lastDataSpace = if (Build.VERSION.SDK_INT >= 33) {
+            surfaceTexture.getDataSpace()
+        } else {
+            null
+        }
         return surfaceTexture.timestamp
     }
 
