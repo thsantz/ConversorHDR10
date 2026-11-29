@@ -23,6 +23,7 @@ Aplicativo Android para analisar e futuramente converter vídeos entre SDR e HDR
 - Alimentador inicial de amostras comprimidas: transfere um pacote por chamada do MediaExtractor para buffers de entrada do decoder, sinaliza EOS uma única vez e permite alternar alimentação com drenagem de saída.
 - Drenador inicial de saída do decoder: libera um buffer por chamada diretamente para a Surface, informa timestamp, mudanças de formato e EOS sem copiar pixels para a CPU.
 - Ponte de superfície de decoder para textura OES, com captura de timestamp e matriz de transformação.
+- Leitura diagnóstica do dataspace da SurfaceTexture em Android 13+ (API 33), para ajudar a validar o espaço de cor efetivamente entregue pelo decoder. Esse valor não garante preservação da codificação RGB original.
 - Ponte de quadro que coordena latch da textura, shader, timestamp de apresentação e envio do quadro à superfície EGL do encoder.
 - Testes unitários das funções de cor executados pelo GitHub Actions antes da geração do APK.
 
