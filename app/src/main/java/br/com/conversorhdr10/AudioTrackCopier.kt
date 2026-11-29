@@ -30,8 +30,13 @@ class AudioTrackCopier(
     init {
         require(muxerTrackIndex >= 0) { "Índice da faixa de áudio inválido." }
         require(initialBufferBytes >= MIN_BUFFER_BYTES) { "Buffer inicial muito pequeno." }
-        check(extractor.sampleTrackIndex >= 0) {
+        val currentTrack = extractor.sampleTrackIndex
+        check(currentTrack >= 0) {
             "O extractor não está posicionado em uma amostra de áudio."
+        }
+        val currentMime = extractor.getTrackFormat(currentTrack).getString(android.media.MediaFormat.KEY_MIME)
+        check(currentMime?.startsWith("audio/", ignoreCase = true) == true) {
+            "O extractor deve estar selecionado e posicionado em uma faixa de áudio."
         }
         sampleBuffer = ByteBuffer.allocateDirect(initialBufferBytes)
     }
